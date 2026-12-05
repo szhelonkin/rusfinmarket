@@ -1,0 +1,195 @@
+<% content_for :title, "Итоги торгов BTC — Мосбиржа" %>
+
+<div class="mx-auto w-full max-w-6xl">
+  <header class="mb-8">
+    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600">
+      MOEX · Рынок цифровых валют
+    </p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+      Итоги торгов Bitcoin
+    </h1>
+    <p class="mt-2 max-w-2xl text-sm text-slate-600">
+      Данные Московской биржи из публичного ISS API. Основной режим T+ (борд DCTS),
+      даты и время — московские.
+    </p>
+  </header>
+
+  <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <%= form_with url: trading_results_path, method: :get, class: "flex flex-wrap items-end gap-3" do |form| %>
+      <div>
+        <%= form.label :date, "Дата торгов",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.date_field :date,
+              value: @date.iso8601,
+              min: TradingResultsController::MARKET_LAUNCH_DATE.iso8601,
+              max: @today.iso8601,
+              class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
+      </div>
+
+      <div>
+        <%= form.label :instrument, "Инструмент",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :instrument,
+              options_for_select(@chart_instruments.map { |secid, title| [ title, secid ] }, @chart_instrument),
+              {},
+              class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
+      </div>
+
+      <div>
+        <%= form.label :period, "Период",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :period,
+              options_for_select(@chart_periods.map { |label, days| [ "Последние #{label} дней", label ] }, @chart_period),
+              {},
+              class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
+      </div>
+
+      <%= form.submit "Показать",
+            class: "rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-300" %>
+    <% end %>
+  </div>
+
+  <% if @error %>
+    <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+      Не удалось получить данные: <%= @error %>
+    </div>
+  <% end %>
+
+  <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+      <h2 class="text-base font-semibold text-slate-900">
+        <%= russian_date(@date) %>
+      </h2>
+      <% if @results.any? %>
+        <span class="text-xs text-slate-500">
+          Инструментов с данными: <%= @results.size %>
+        </span>
+      <% end %>
+    </div>
+
+    <% if @results.any? %>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">
+            <tr>
+              <th scope="col" class="px-5 py-3 font-medium">Инструмент</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Открытие</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Минимум</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Максимум</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Закрытие</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Расчётная</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Средневзвеш.</th>
+              <th scope="col" class="px-5 py-3 text-right font-medium">Оборот</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% @results.each do |result| %>
+              <tr class="transition hover:bg-slate-50/80">
+                <td class="whitespace-nowrap px-5 py-3">
+                  <div class="font-medium text-slate-900"><%= result.title %></div>
+                  <div class="text-xs text-slate-500"><%= result.secid %> · <%= result.boardname %></div>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                  <%= format_price(result.open, result.currency) %>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                  <%= format_price(result.low, result.currency) %>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                  <%= format_price(result.high, result.currency) %>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums">
+                  <%= format_price(result.close, result.currency) %>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                  <%= format_price(result.legal_close, result.currency) %>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                  <%= format_price(result.waprice, result.currency) %>
+                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums">
+                  <%= format_turnover(result) %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <div class="px-5 py-12 text-center">
+        <p class="text-sm font-medium text-slate-700">За эту дату данных нет</p>
+        <p class="mt-1 text-sm text-slate-500">
+          Возможно, это выходной или торги ещё не проводились.
+        </p>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">История цены и оборота</h2>
+        <p class="mt-0.5 text-xs text-slate-500">
+          <%= @chart_instruments.fetch(@chart_instrument) %> · последние <%= @chart_period %> дней
+        </p>
+      </div>
+      <% if @candles.any? %>
+        <span class="text-xs text-slate-500">Свечей: <%= @candles.size %></span>
+      <% end %>
+    </div>
+
+    <% if @candles.any? %>
+      <% summary = chart_summary(@candles) %>
+      <div class="px-3 pb-2 pt-4 sm:px-5">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Изменение за период</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums <%= summary[:change].negative? ? "text-rose-600" : "text-emerald-600" %>">
+              <% if summary[:change].positive? %>+<% end %><%= format_price(summary[:change], @chart_currency) %>
+              <span class="text-sm font-normal text-slate-500">
+                (<%= "+" if summary[:percent].positive? %><%= number_to_percentage(summary[:percent], precision: 2, separator: ",") %>)
+              </span>
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Диапазон цен</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              <%= format_price(summary[:low], @chart_currency) %>
+              <span class="text-sm font-normal text-slate-400">—</span>
+              <%= format_price(summary[:high], @chart_currency) %>
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Оборот за период</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              <%= format_price(summary[:turnover], @chart_currency) %>
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <%= candlestick_chart(@candles, currency: @chart_currency) %>
+        </div>
+      </div>
+    <% elsif @chart_error %>
+      <div class="px-5 py-10 text-center text-sm text-red-700">
+        Не удалось загрузить историю: <%= @chart_error %>
+      </div>
+    <% else %>
+      <div class="px-5 py-10 text-center">
+        <p class="text-sm font-medium text-slate-700">Нет свечей за выбранный период</p>
+        <p class="mt-1 text-sm text-slate-500">Попробуйте другой инструмент или период.</p>
+      </div>
+    <% end %>
+  </section>
+
+  <p class="mt-4 text-xs text-slate-500">
+    Источник:
+    <%= link_to "MOEX ISS API", "https://iss.moex.com/iss/engines/stock/markets/digital/securities.json",
+          target: "_blank", rel: "noopener",
+          class: "underline decoration-slate-300 underline-offset-2 hover:text-slate-700" %>
+    · Рынок цифровых валют запущен 01.12.2026
+  </p>
+</div>
