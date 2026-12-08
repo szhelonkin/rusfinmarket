@@ -1,0 +1,211 @@
+<% content_for :title, "Опционы — Мосбиржа" %>
+
+<div class="mx-auto w-full max-w-6xl">
+  <header class="mb-8">
+    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600">
+      MOEX · Срочный рынок
+    </p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+      Опционы
+    </h1>
+    <p class="mt-2 max-w-2xl text-sm text-slate-600">
+      Доска опционов Московской биржи: выберите базовый актив и серию, чтобы
+      увидеть страйки, теоретические цены, волатильность и открытые позиции.
+    </p>
+  </header>
+
+  <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <%= form_with url: options_path, method: :get, class: "flex flex-wrap items-end gap-3" do |form| %>
+      <div class="min-w-56">
+        <%= form.label :asset, "Базовый актив",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :asset,
+              options_for_select(@assets.map { |asset| [ asset.title == asset.code ? asset.code : "#{asset.code} · #{asset.title}", asset.code ] }, @asset),
+              {},
+              class: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
+      </div>
+
+      <div class="min-w-72 flex-1">
+        <%= form.label :series, "Серия",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :series,
+              options_for_select(@series.map { |series| [ option_series_label(series), series.name ] }, @selected_series&.name),
+              {},
+              disabled: @series.empty?,
+              class: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-100 disabled:text-slate-400" %>
+      </div>
+
+      <%= form.submit "Показать",
+            class: "rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-300" %>
+    <% end %>
+  </div>
+
+  <% if @error %>
+    <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+      Не удалось получить данные: <%= @error %>
+    </div>
+  <% end %>
+
+  <% if @selected_series && @board %>
+    <% reference = @board.reference %>
+    <% rows = option_board_rows(@board) %>
+
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Серия <%= @selected_series.name %></h2>
+          <p class="mt-0.5 text-xs text-slate-500"><%= option_series_description(@selected_series) %></p>
+        </div>
+        <span class="text-xs text-slate-500">
+          Экспирация: <%= @selected_series.expiration_date.strftime("%d.%m.%Y") %>
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 px-3 pb-2 pt-4 sm:grid-cols-3 sm:px-5">
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Базовый актив</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <%= reference&.underlying_asset || @selected_series.underlying_asset %>
+            <% if reference&.underlying_price %>
+              <span class="text-sm font-normal text-slate-500">
+                · <%= option_price(reference.underlying_price) %>
+              </span>
+            <% end %>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            <%= @selected_series.on_spot? ? "Спотовый инструмент" : "Фьючерсный контракт" %>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Центральный страйк</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <%= option_strike(reference&.central_strike || @selected_series.central_strike) %>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            Диапазон: <%= option_strike(@selected_series.strike_from) %>
+            <span class="text-slate-400">—</span>
+            <%= option_strike(@selected_series.strike_till) %>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Оборот за день</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <%= option_price(@volume&.turnover) %>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            Открытых позиций: <%= option_integer(option_open_positions(@board, @volume)) %>
+            <% if @volume&.volume.to_i.positive? %>
+              · Контрактов: <%= option_integer(@volume.volume) %>
+            <% end %>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Доска опционов</h2>
+          <p class="mt-0.5 text-xs text-slate-500"><%= option_series_label(@selected_series) %></p>
+        </div>
+        <% if rows.any? %>
+          <span class="text-xs text-slate-500">Страйков: <%= rows.size %></span>
+        <% end %>
+      </div>
+
+      <% if rows.any? %>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-[11px] uppercase tracking-wide">
+              <tr>
+                <th colspan="5" class="border-r border-slate-200 px-3 py-2 text-center font-medium text-emerald-700">Call</th>
+                <th rowspan="2" class="border-r border-slate-200 px-4 py-2 text-center font-medium text-slate-500">Страйк</th>
+                <th colspan="5" class="px-3 py-2 text-center font-medium text-rose-700">Put</th>
+              </tr>
+              <tr class="text-slate-500">
+                <th class="px-3 py-2 text-right font-medium">Теор.</th>
+                <th class="px-3 py-2 text-right font-medium">Волат.</th>
+                <th class="px-3 py-2 text-right font-medium">Бид</th>
+                <th class="px-3 py-2 text-right font-medium">Оффер</th>
+                <th class="border-r border-slate-200 px-3 py-2 text-right font-medium">ОИ</th>
+                <th class="border-r border-slate-200 px-3 py-2 text-right font-medium">Теор.</th>
+                <th class="px-3 py-2 text-right font-medium">Волат.</th>
+                <th class="px-3 py-2 text-right font-medium">Бид</th>
+                <th class="px-3 py-2 text-right font-medium">Оффер</th>
+                <th class="px-3 py-2 text-right font-medium">ОИ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <% rows.each do |row| %>
+                <tr class="transition hover:bg-slate-50/80">
+                  <%= option_quote_cells(row[:call]) %>
+                  <td class="whitespace-nowrap border-r border-slate-200 bg-slate-50/60 px-4 py-2 text-center font-medium tabular-nums text-slate-900">
+                    <%= option_strike(row[:strike]) %>
+                  </td>
+                  <%= option_quote_cells(row[:put]) %>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <div class="px-5 py-12 text-center">
+          <p class="text-sm font-medium text-slate-700">Нет котировок по этой серии</p>
+          <p class="mt-1 text-sm text-slate-500">Попробуйте другую серию или базовый актив.</p>
+        </div>
+      <% end %>
+    </section>
+
+    <% oi_map = option_open_interest_map(@board) %>
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Карта открытых позиций</h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Профиль Call/Put по страйкам · всего ОИ:
+            <%= option_integer(option_open_positions(@board, @volume)) %>
+          </p>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-sm bg-rose-600"></span>Put
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-sm bg-emerald-600"></span>Call
+          </span>
+        </div>
+      </div>
+
+      <% if oi_map %>
+        <div class="px-3 pb-4 pt-3 sm:px-5">
+          <%= oi_map %>
+        </div>
+      <% else %>
+        <div class="px-5 py-10 text-center">
+          <p class="text-sm font-medium text-slate-700">Открытых позиций по этой серии пока нет</p>
+          <p class="mt-1 text-sm text-slate-500">Карта появится, когда накопятся позиции хотя бы по одному страйку.</p>
+        </div>
+      <% end %>
+    </section>
+  <% elsif @assets.empty? %>
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center shadow-sm">
+      <p class="text-sm font-medium text-slate-700">Нет доступных базовых активов</p>
+      <p class="mt-1 text-sm text-slate-500">На срочном рынке сейчас нет торгуемых опционов.</p>
+    </section>
+  <% elsif @series.empty? %>
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center shadow-sm">
+      <p class="text-sm font-medium text-slate-700">Для этого актива нет торгуемых серий</p>
+      <p class="mt-1 text-sm text-slate-500">Выберите другой базовый актив.</p>
+    </section>
+  <% end %>
+
+  <p class="mt-4 text-xs text-slate-500">
+    Источник:
+    <%= link_to "MOEX ISS API", "https://iss.moex.com/iss/statistics/engines/futures/markets/options/assets.json",
+          target: "_blank", rel: "noopener",
+          class: "underline decoration-slate-300 underline-offset-2 hover:text-slate-700" %>
+    · Данные обновляются в течение торговой сессии
+  </p>
+</div>

@@ -1,0 +1,11 @@
+{
+  "series": {
+    "columns": ["name", "start_date", "expiration_date", "series_type", "exec_type", "margin_style", "asset_code", "underlying_asset", "is_traded", "central_strike", "strike_from", "strike_till", "option_on_spot", "settle_type"],
+    "data": [
+      ["AFLT-12.26M161226XA", "2026-06-10", "2026-12-16", "Q", "A", "M", "AFLT", "AFZ6", 1, 3250.0, 1000.0, 6250.0, 0, "D"],
+      ["AFLTP161226XE", "2026-12-01", "2026-12-16", "M", "E", "P", "AFLT", "AFLT", 1, 33.0, 25.5, 46.5, 1, "S"],
+      ["AFLTP091226XE", "2026-12-01", "2026-12-09", "W", "E", "P", "AFLT", "AFLT", 1, 33.0, 25.5, 43.5, 1, "S"],
+      ["AFLTP011225XE", "2025-12-01", "2025-12-24", "W", "E", "P", "AFLT", "AFLT", 0, 33.0, 25.5, 43.5, 1, "S"]
+    ]
+  }
+}

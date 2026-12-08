@@ -1,0 +1,11 @@
+{
+  "asset_volumes": {
+    "columns": ["tradedate", "asset", "shortname", "asset_type", "asset_last_price", "asset_last_to_prev_price", "asset_high_price", "asset_low_price", "valtoday", "voltoday", "numtrades", "openposition", "oichange", "updatetime", "option_secid", "margin_style", "option_on_spot"],
+    "data": [
+      ["2026-12-07", "SBER", "Сбербанк", "F", 31850, 0.35, 31900, 31700, 0.0, 0, 0, 120, 0, "2026-12-05 03:12:28", "SR32500BL6", "M", 0],
+      ["2026-12-07", "AFLT", "Аэрофлот", "F", 3331, -0.09, 3355, 3326, 0.0, 0, 0, 24, 0, "2026-12-05 03:12:28", "AF3250BL6", "M", 0],
+      ["2026-12-07", "AFLT", "Аэрофлот", "F", 33.28, 0.91, 33.3, 33.21, 0.0, 0, 0, 17092, 0, "2026-12-05 03:12:28", "AF33CL6B", "P", 0],
+      ["2026-12-07", "GAZP", "Газпром", "F", 12340, -0.12, 12400, 12280, 0.0, 0, 0, 80, 0, "2026-12-05 03:12:28", "GZ12500BL6", "M", 0]
+    ]
+  }
+}

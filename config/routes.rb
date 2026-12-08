@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
   get "trading_results", to: "trading_results#index", as: :trading_results
+  get "options", to: "options#index", as: :options
 
   # Defines the root path route ("/")
   root "trading_results#index"

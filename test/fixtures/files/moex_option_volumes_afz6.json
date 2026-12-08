@@ -1,0 +1,8 @@
+{
+  "asset_volumes": {
+    "columns": ["tradedate", "asset", "series_type", "expiration_date", "valtoday", "voltoday", "openposition", "oichange", "updatetime"],
+    "data": [
+      ["2026-12-07", "AFZ6", "Q", "2026-12-16", 123456.0, 42, 250, 0, "2026-12-05 03:12:28"]
+    ]
+  }
+}
