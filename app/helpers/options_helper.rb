@@ -114,7 +114,194 @@ module OptionsHelper
     end
   end
 
+  def option_underlying_chart(candles, central_strike: nil)
+    return if candles.empty?
+
+    geometry = underlying_chart_geometry(candles, central_strike)
+
+    tag.svg(
+      viewBox: "0 0 #{geometry[:width]} #{geometry[:height]}",
+      class: "h-auto w-full",
+      role: "img",
+      "aria-label": "График цены базового актива"
+    ) do
+      safe_join([
+        tag.text("Цена базового актива", x: geometry[:plot_left], y: 16, fill: "#64748b", "font-size": 12),
+        underlying_chart_grid(geometry),
+        underlying_strike_line(geometry, central_strike),
+        underlying_candles(candles, geometry),
+        underlying_date_axis(candles, geometry)
+      ])
+    end
+  end
+
+  def option_underlying_summary(candles)
+    return if candles.empty?
+
+    first = candles.first
+    last = candles.last
+    change = last.close.to_f - first.open.to_f
+    percent = first.open.to_f.zero? ? 0.0 : change / first.open.to_f * 100.0
+
+    {
+      change: change,
+      percent: percent,
+      high: candles.filter_map(&:high).max,
+      low: candles.filter_map(&:low).min,
+      close: last.close.to_f
+    }
+  end
+
+  def option_change(value)
+    return empty_cell if value.nil?
+
+    prefix = value.positive? ? "+" : ""
+    "#{prefix}#{number_with_precision(value, precision: 2, delimiter: " ", separator: ",", strip_insignificant_zeros: true)}"
+  end
+
   private
+
+  def underlying_chart_geometry(candles, central_strike)
+    width = 1000
+    height = 320
+    top = 40
+    bottom = 284
+    plot_left = 8
+    plot_right = 912
+    min_price, max_price = underlying_price_range(candles, central_strike)
+
+    {
+      width: width,
+      height: height,
+      top: top,
+      bottom: bottom,
+      plot_left: plot_left,
+      plot_right: plot_right,
+      min_price: min_price,
+      max_price: max_price,
+      slot: (plot_right - plot_left).to_f / candles.size,
+      body_width: ((plot_right - plot_left).to_f / candles.size * 0.62).clamp(3, 24)
+    }
+  end
+
+  def underlying_price_range(candles, central_strike)
+    values = candles.flat_map { |candle| [ candle.high, candle.low ] }.filter_map { |value| value&.to_f }
+    values << central_strike.to_f if central_strike.present?
+    values << candles.first.close.to_f if values.empty?
+
+    min_price, max_price = values.minmax
+
+    if max_price == min_price
+      padding = [ max_price.abs * 0.01, 1 ].max
+    else
+      padding = (max_price - min_price) * 0.05
+    end
+
+    [ min_price - padding, max_price + padding ]
+  end
+
+  def underlying_price_y(value, geometry)
+    ratio = (value.to_f - geometry[:min_price]) / (geometry[:max_price] - geometry[:min_price])
+    geometry[:bottom] - ratio * (geometry[:bottom] - geometry[:top])
+  end
+
+  def underlying_chart_grid(geometry)
+    ticks = 4
+
+    (0...ticks).flat_map do |index|
+      ratio = index.to_f / (ticks - 1)
+      y = geometry[:bottom] - ratio * (geometry[:bottom] - geometry[:top])
+      value = geometry[:min_price] + ratio * (geometry[:max_price] - geometry[:min_price])
+
+      [
+        tag.line(
+          x1: geometry[:plot_left], x2: geometry[:plot_right], y1: y, y2: y,
+          stroke: "#e2e8f0", "stroke-width": 1
+        ),
+        tag.text(underlying_axis_price(value), x: geometry[:plot_right] + 10, y: y + 4, fill: "#64748b", "font-size": 11)
+      ]
+    end
+  end
+
+  def underlying_axis_price(value)
+    precision = value.abs >= 1000 ? 0 : 2
+
+    number_with_precision(
+      value,
+      precision: precision,
+      strip_insignificant_zeros: true,
+      delimiter: " ",
+      separator: ","
+    )
+  end
+
+  def underlying_strike_line(geometry, central_strike)
+    return [] if central_strike.nil?
+
+    y = underlying_price_y(central_strike, geometry)
+
+    [
+      tag.line(
+        x1: geometry[:plot_left], x2: geometry[:plot_right], y1: y, y2: y,
+        stroke: "#d97706", "stroke-width": 1, "stroke-dasharray": "4 4"
+      ),
+      tag.text(
+        "Страйк #{option_strike(central_strike)}", x: geometry[:plot_left] + 6,
+        y: [ y - 6, geometry[:top] + 8 ].max,
+        fill: "#b45309", "font-size": 11
+      )
+    ]
+  end
+
+  def underlying_candles(candles, geometry)
+    candles.each_with_index.map do |candle, index|
+      x = geometry[:plot_left] + geometry[:slot] * (index + 0.5)
+      color = candle.close.to_f >= candle.open.to_f ? "#059669" : "#e11d48"
+      body_top = underlying_price_y([ candle.open, candle.close ].max, geometry)
+      body_bottom = underlying_price_y([ candle.open, candle.close ].min, geometry)
+      body_height = [ body_bottom - body_top, 1.0 ].max
+
+      tag.g(safe_join([
+        tag.title(underlying_candle_tooltip(candle)),
+        tag.line(
+          x1: x, x2: x,
+          y1: underlying_price_y(candle.high, geometry),
+          y2: underlying_price_y(candle.low, geometry),
+          stroke: color, "stroke-width": 1.2
+        ),
+        tag.rect(
+          x: x - geometry[:body_width] / 2, y: body_top,
+          width: geometry[:body_width], height: body_height,
+          fill: color, rx: 1
+        )
+      ]))
+    end
+  end
+
+  def underlying_date_axis(candles, geometry)
+    step = [ (candles.size / 8.0).ceil, 1 ].max
+
+    candles.each_with_index.filter_map do |candle, index|
+      next unless (index % step).zero? || index == candles.size - 1
+
+      x = geometry[:plot_left] + geometry[:slot] * (index + 0.5)
+      tag.text(
+        candle.date.strftime("%d.%m"), x: x, y: geometry[:height] - 8,
+        fill: "#64748b", "font-size": 11, "text-anchor": "middle"
+      )
+    end
+  end
+
+  def underlying_candle_tooltip(candle)
+    [
+      candle.date.strftime("%d.%m.%Y"),
+      "O #{option_strike(candle.open)}",
+      "H #{option_strike(candle.high)}",
+      "L #{option_strike(candle.low)}",
+      "C #{option_strike(candle.close)}",
+      "объём #{number_with_delimiter(candle.volume.to_i, delimiter: " ")}"
+    ].join(" · ")
+  end
 
   def open_interest(quote)
     quote&.open_position.to_i

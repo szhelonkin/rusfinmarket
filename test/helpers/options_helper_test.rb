@@ -80,7 +80,59 @@ class OptionsHelperTest < ActionView::TestCase
     assert_nil option_open_interest_map(board)
   end
 
+  test "builds an underlying price chart with candles and the central strike" do
+    svg = option_underlying_chart(candles, central_strike: 28_100.0)
+
+    assert_includes svg, "<svg"
+    assert_includes svg, "График цены базового актива"
+    assert_includes svg, "#059669"
+    assert_includes svg, "#e11d48"
+    assert_includes svg, "Страйк 28 100"
+    assert_includes svg, "02.12.2026"
+    assert_includes svg, "объём 5 000"
+  end
+
+  test "does not build an underlying chart without candles" do
+    assert_nil option_underlying_chart([])
+  end
+
+  test "summarizes the underlying price change" do
+    summary = option_underlying_summary(candles)
+
+    assert_equal 250.0, summary[:change]
+    assert_in_delta 0.899, summary[:percent], 0.001
+    assert_equal 28_300, summary[:high]
+    assert_equal 27_750, summary[:low]
+    assert_equal 28_050.0, summary[:close]
+  end
+
+  test "formats signed price changes" do
+    assert_equal "+250", option_change(250.0)
+    assert_equal "-12,5", option_change(-12.5)
+    assert_match "—", option_change(nil)
+  end
+
   private
+
+  def candles
+    [
+      candle(date: Date.new(2026, 12, 1), open: 27_800, high: 28_100, low: 27_750, close: 28_000),
+      candle(date: Date.new(2026, 12, 2), open: 28_000, high: 28_300, low: 27_900, close: 28_200, volume: 5_000),
+      candle(date: Date.new(2026, 12, 3), open: 28_100, high: 28_250, low: 28_000, close: 28_050, volume: 6_100)
+    ]
+  end
+
+  def candle(date:, open:, high:, low:, close:, volume: 4_200)
+    Moex::UnderlyingCandles::Candle.new(
+      date: date,
+      open: open,
+      high: high,
+      low: low,
+      close: close,
+      turnover: 0,
+      volume: volume
+    )
+  end
 
   def quote(secid:, strike:, open_position: 150)
     Moex::OptionBoard::Quote.new(

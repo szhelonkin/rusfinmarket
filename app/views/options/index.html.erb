@@ -10,7 +10,8 @@
     </h1>
     <p class="mt-2 max-w-2xl text-sm text-slate-600">
       Доска опционов Московской биржи: выберите базовый актив и серию, чтобы
-      увидеть страйки, теоретические цены, волатильность и открытые позиции.
+      увидеть страйки, теоретические цены, волатильность, открытые позиции и
+      динамику базового актива.
     </p>
   </header>
 
@@ -33,6 +34,15 @@
               {},
               disabled: @series.empty?,
               class: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-100 disabled:text-slate-400" %>
+      </div>
+
+      <div>
+        <%= form.label :period, "Период графика",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :period,
+              options_for_select(@chart_periods.map { |days, _| [ "#{days} дней", days ] }, @chart_period),
+              {},
+              class: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
       </div>
 
       <%= form.submit "Показать",
@@ -102,6 +112,69 @@
           </p>
         </div>
       </div>
+    </section>
+
+    <% underlying_summary = option_underlying_summary(@underlying_candles) %>
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">График базового актива</h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            <%= reference&.underlying_asset || @selected_series.underlying_asset %>
+            · дневные свечи за последние <%= @chart_period %> дней
+          </p>
+        </div>
+        <% if reference&.central_strike %>
+          <span class="inline-flex items-center gap-1.5 text-xs text-slate-600">
+            <span class="inline-block h-0 w-4 border-t border-dashed border-amber-600"></span>
+            Центральный страйк <%= option_strike(reference.central_strike) %>
+          </span>
+        <% end %>
+      </div>
+
+      <% if @underlying_candles.any? %>
+        <div class="grid grid-cols-1 gap-3 px-3 pb-2 pt-4 sm:grid-cols-3 sm:px-5">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Последняя цена</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              <%= option_strike(underlying_summary[:close]) %>
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Изменение за период</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums <%= underlying_summary[:change].negative? ? "text-rose-600" : "text-emerald-600" %>">
+              <%= option_change(underlying_summary[:change]) %>
+              <span class="text-sm font-normal text-slate-500">
+                (<%= "+" if underlying_summary[:percent].positive? %><%= number_to_percentage(underlying_summary[:percent], precision: 2, separator: ",") %>)
+              </span>
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Диапазон цен</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              <%= option_strike(underlying_summary[:low]) %>
+              <span class="text-sm font-normal text-slate-400">—</span>
+              <%= option_strike(underlying_summary[:high]) %>
+            </p>
+          </div>
+        </div>
+
+        <div class="px-3 pb-4 pt-2 sm:px-5">
+          <%= option_underlying_chart(@underlying_candles, central_strike: reference&.central_strike) %>
+        </div>
+      <% elsif @underlying_chart_error %>
+        <div class="px-5 py-10 text-center">
+          <p class="text-sm font-medium text-rose-700">Не удалось загрузить график базового актива</p>
+          <p class="mt-1 text-sm text-slate-500"><%= @underlying_chart_error %></p>
+        </div>
+      <% else %>
+        <div class="px-5 py-10 text-center">
+          <p class="text-sm font-medium text-slate-700">Нет свечей базового актива за выбранный период</p>
+          <p class="mt-1 text-sm text-slate-500">Попробуйте другой период или серию.</p>
+        </div>
+      <% end %>
     </section>
 
     <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
