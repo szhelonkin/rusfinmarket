@@ -4,7 +4,7 @@ module Moex
     CANDLES_PATH = "/iss/engines/stock/markets/digital/securities/%s/candles.json".freeze
     INTERVAL = 24
 
-    Candle = Data.define(:date, :open, :high, :low, :close, :turnover, :volume)
+    Candle = Moex::Candle
 
     include Table
 

@@ -17,6 +17,10 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: /Карта открытых позиций/
     assert_select "svg[role=img][aria-label='График цены базового актива']", count: 1
     assert_select "svg[role=img][aria-label='Карта открытых позиций']", count: 1
+    assert_select "th", text: "Модель", count: 2
+    assert_select "td[title^='Модель:']", count: 3
+    assert_select "p", text: /Модель: Black–76/
+    assert_select "p", text: /Не является инвестиционной рекомендацией/
     assert_select "td", text: /2 082,00/
     assert_select "td", text: /1 250/
     assert_select "p", text: /3 332,00/

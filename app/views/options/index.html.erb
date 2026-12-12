@@ -10,8 +10,8 @@
     </h1>
     <p class="mt-2 max-w-2xl text-sm text-slate-600">
       Доска опционов Московской биржи: выберите базовый актив и серию, чтобы
-      увидеть страйки, теоретические цены, волатильность, открытые позиции и
-      динамику базового актива.
+      увидеть страйки, теоретические и модельные цены, волатильность,
+      открытые позиции и динамику базового актива.
     </p>
   </header>
 
@@ -182,6 +182,13 @@
         <div>
           <h2 class="text-base font-semibold text-slate-900">Доска опционов</h2>
           <p class="mt-0.5 text-xs text-slate-500"><%= option_series_label(@selected_series) %></p>
+          <% if @model_volatility %>
+            <p class="mt-1 text-[11px] text-slate-400">
+              Модель: <%= option_pricing_model_name(@underlying_type) %>
+              · σ ист. <%= option_volatility(@model_volatility * 100) %>
+              · ставка <%= number_to_percentage(@model_rate * 100, precision: 1, separator: ",") %>
+            </p>
+          <% end %>
         </div>
         <% if rows.any? %>
           <span class="text-xs text-slate-500">Страйков: <%= rows.size %></span>
@@ -193,17 +200,19 @@
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-[11px] uppercase tracking-wide">
               <tr>
-                <th colspan="5" class="border-r border-slate-200 px-3 py-2 text-center font-medium text-emerald-700">Call</th>
+                <th colspan="6" class="border-r border-slate-200 px-3 py-2 text-center font-medium text-emerald-700">Call</th>
                 <th rowspan="2" class="border-r border-slate-200 px-4 py-2 text-center font-medium text-slate-500">Страйк</th>
-                <th colspan="5" class="px-3 py-2 text-center font-medium text-rose-700">Put</th>
+                <th colspan="6" class="px-3 py-2 text-center font-medium text-rose-700">Put</th>
               </tr>
               <tr class="text-slate-500">
                 <th class="px-3 py-2 text-right font-medium">Теор.</th>
+                <th class="px-3 py-2 text-right font-medium">Модель</th>
                 <th class="px-3 py-2 text-right font-medium">Волат.</th>
                 <th class="px-3 py-2 text-right font-medium">Бид</th>
                 <th class="px-3 py-2 text-right font-medium">Оффер</th>
                 <th class="border-r border-slate-200 px-3 py-2 text-right font-medium">ОИ</th>
                 <th class="border-r border-slate-200 px-3 py-2 text-right font-medium">Теор.</th>
+                <th class="px-3 py-2 text-right font-medium">Модель</th>
                 <th class="px-3 py-2 text-right font-medium">Волат.</th>
                 <th class="px-3 py-2 text-right font-medium">Бид</th>
                 <th class="px-3 py-2 text-right font-medium">Оффер</th>
@@ -213,16 +222,29 @@
             <tbody class="divide-y divide-slate-100">
               <% rows.each do |row| %>
                 <tr class="transition hover:bg-slate-50/80">
-                  <%= option_quote_cells(row[:call]) %>
+                  <%= option_quote_cells(row[:call], fair_value: @fair_values[row[:call]&.secid]) %>
                   <td class="whitespace-nowrap border-r border-slate-200 bg-slate-50/60 px-4 py-2 text-center font-medium tabular-nums text-slate-900">
                     <%= option_strike(row[:strike]) %>
                   </td>
-                  <%= option_quote_cells(row[:put]) %>
+                  <%= option_quote_cells(row[:put], fair_value: @fair_values[row[:put]&.secid]) %>
                 </tr>
               <% end %>
             </tbody>
           </table>
         </div>
+        <% if @fair_values.any? %>
+          <p class="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">
+            «Модель» — оценка справедливой цены по модели
+            <%= option_pricing_model_name(@underlying_type) %>
+            на исторической волатильности базового актива.
+            Наведите курсор на значение, чтобы увидеть отклонение от теоретической цены MOEX.
+            Не является инвестиционной рекомендацией.
+          </p>
+        <% else %>
+          <p class="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">
+            Для оценки справедливой цены недостаточно данных о базовом активе.
+          </p>
+        <% end %>
       <% else %>
         <div class="px-5 py-12 text-center">
           <p class="text-sm font-medium text-slate-700">Нет котировок по этой серии</p>

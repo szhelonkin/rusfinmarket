@@ -41,14 +41,50 @@ module OptionsHelper
     end
   end
 
-  def option_quote_cells(quote)
+  def option_quote_cells(quote, fair_value: nil)
     safe_join([
       tag.td(option_price(quote&.theoretical_price), class: "whitespace-nowrap px-3 py-2 text-right tabular-nums"),
+      option_model_cell(quote, fair_value),
       tag.td(option_volatility(quote&.volatility), class: "whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-500"),
       tag.td(option_price(quote&.bid), class: "whitespace-nowrap px-3 py-2 text-right tabular-nums"),
       tag.td(option_price(quote&.offer), class: "whitespace-nowrap px-3 py-2 text-right tabular-nums"),
       tag.td(option_integer(quote&.open_position), class: "whitespace-nowrap px-3 py-2 text-right tabular-nums")
     ])
+  end
+
+  def option_model_cell(quote, fair_value)
+    tag.td(
+      option_model_price(fair_value&.fair_price),
+      class: "whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-700",
+      title: option_model_tooltip(quote, fair_value)
+    )
+  end
+
+  def option_model_price(value)
+    return empty_cell if value.nil?
+
+    number_with_precision(value, precision: 2, delimiter: " ", separator: ",")
+  end
+
+  def option_model_tooltip(quote, fair_value)
+    return if fair_value.nil?
+
+    parts = [ "Модель: #{option_model_price(fair_value.fair_price)}" ]
+    market = quote&.theoretical_price
+
+    if market.present?
+      difference = fair_value.fair_price - market.to_f
+      percent = market.to_f.zero? ? 0.0 : difference / market.to_f * 100.0
+      parts << "теор.: #{option_model_price(market)}"
+      parts << "Δ #{option_change(difference)} (#{option_change(percent)}%)"
+    end
+
+    parts << "срок: #{format_option_days(fair_value.time_to_expiry)}"
+    parts.join(" · ")
+  end
+
+  def option_pricing_model_name(underlying_type)
+    underlying_type == "F" ? "Black–76" : "Black–Scholes"
   end
 
   def option_price(value)
@@ -160,6 +196,11 @@ module OptionsHelper
   end
 
   private
+
+  def format_option_days(time_to_expiry)
+    days = (time_to_expiry * Moex::OptionPricer::DAYS_PER_YEAR).round
+    days.zero? ? "экспирация" : "#{days} дн."
+  end
 
   def underlying_chart_geometry(candles, central_strike)
     width = 1000

@@ -2,10 +2,13 @@ class TradingResultsController < ApplicationController
   MARKET_LAUNCH_DATE = Date.new(2026, 12, 1)
   LOOKBACK_DAYS = 10
 
-  CHART_INSTRUMENTS = Moex::DigitalCurrencyResults::TITLES.freeze
+  CHART_INSTRUMENTS = Moex::DigitalCurrencyResults::TITLES.merge(
+    Moex::GoldResults::SECID => Moex::GoldResults::TITLE
+  ).freeze
   CHART_PERIODS = { "7" => 7, "30" => 30, "90" => 90 }.freeze
   DEFAULT_CHART_INSTRUMENT = "BTCRUB_TOM"
   DEFAULT_CHART_PERIOD = "30"
+  CURRENCY_INSTRUMENTS = [ Moex::GoldResults::SECID ].freeze
 
   def index
     @today = moscow_today
@@ -13,6 +16,7 @@ class TradingResultsController < ApplicationController
     @results = []
     @candles = []
     @chart_error = nil
+    @chart_has_turnover = false
 
     assign_chart_filters
     @results = fetch_results(@date)
@@ -68,20 +72,33 @@ class TradingResultsController < ApplicationController
   end
 
   def build_chart
-    from = [ @date - CHART_PERIODS.fetch(@chart_period) + 1, MARKET_LAUNCH_DATE ].max
+    from = @date - CHART_PERIODS.fetch(@chart_period) + 1
+    currency = CURRENCY_INSTRUMENTS.include?(@chart_instrument)
+    # The digital market is younger than the dashboard, so its history starts
+    # at the launch date. Gold has traded on the currency market since 2013.
+    from = [ from, MARKET_LAUNCH_DATE ].max unless currency
+    service = currency ? Moex::CurrencyCandles : Moex::DigitalCurrencyCandles
 
-    @candles = Moex::DigitalCurrencyCandles.new.call(
+    @candles = service.new.call(
       secid: @chart_instrument,
       from: from,
       till: @date
     )
+    @chart_has_turnover = @candles.any? { |candle| candle.turnover.to_f.positive? }
   rescue Moex::Client::Error => e
     @candles = []
+    @chart_has_turnover = false
     @chart_error = e.message
   end
 
   def fetch_results(date)
-    Moex::DigitalCurrencyResults.new.call(date: date)
+    Moex::DigitalCurrencyResults.new.call(date: date) + gold_results(date)
+  end
+
+  def gold_results(date)
+    Moex::GoldResults.new.call(date: date)
+  rescue Moex::Client::Error
+    []
   end
 
   def moscow_today

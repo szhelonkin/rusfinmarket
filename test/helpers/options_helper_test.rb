@@ -39,13 +39,17 @@ class OptionsHelperTest < ActionView::TestCase
     assert_equal "16.12.2026 · квартальная · спот SBER", option_series_label(series)
   end
 
-  test "builds a row of five quote cells" do
-    cells = Nokogiri::HTML.fragment(option_quote_cells(quote(secid: "C3250", strike: 3250.0)))
+  test "builds a row of six quote cells" do
+    cells = Nokogiri::HTML.fragment(
+      option_quote_cells(quote(secid: "C3250", strike: 3250.0), fair_value: build_fair_value(2050.0))
+    )
 
-    assert_equal 5, cells.css("td").size
+    assert_equal 6, cells.css("td").size
     assert_match "2 082,00", cells.text
+    assert_match "2 050,00", cells.text
     assert_match "110,0%", cells.text
     assert_match "150", cells.text
+    assert_match "Модель: 2 050,00", cells.css("td")[1]["title"]
   end
 
   test "builds an open interest map from call and put positions" do
@@ -113,6 +117,18 @@ class OptionsHelperTest < ActionView::TestCase
   end
 
   private
+
+  def build_fair_value(fair_price)
+    Moex::OptionPricer::Price.new(
+      fair_price: fair_price,
+      intrinsic_value: 0.0,
+      time_value: fair_price,
+      forward_price: 3332.0,
+      time_to_expiry: 30 / 365.0,
+      d1: 0.1,
+      d2: -0.2
+    )
+  end
 
   def candles
     [

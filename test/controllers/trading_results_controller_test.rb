@@ -7,12 +7,35 @@ class TradingResultsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :success
-    assert_select "h1", text: /Итоги торгов Bitcoin/
+    assert_select "h1", text: /Итоги торгов/
     assert_select "h2", text: /История цены и оборота/
     assert_select "td", text: /BTC\/RUB · TOM/
+    assert_select "select[name=instrument] option", text: /GLD\/RUB · TOM/
     assert_select "td", text: /186 950/
     assert_select "svg", count: 1
     assert_select "svg title", count: 2
+  end
+
+  test "renders gold results and the currency chart" do
+    currency_calls = []
+
+    with_services(
+      results: [],
+      candles: [],
+      gold_results: [ build_gold_result ],
+      currency_candles: build_gold_candles,
+      currency_calls: currency_calls
+    ) do
+      get trading_results_path, params: { date: "2026-12-10", instrument: "GLDRUB_TOM" }
+    end
+
+    assert_response :success
+    assert_select "td", text: /GLD\/RUB · TOM/
+    assert_select "td", text: /10 048,05/
+    assert_select "svg", count: 1
+    assert_equal "GLDRUB_TOM", currency_calls.last[:secid]
+    assert_equal Date.new(2026, 11, 11), currency_calls.last[:from]
+    assert_equal Date.new(2026, 12, 10), currency_calls.last[:till]
   end
 
   test "renders an empty state when there is no data" do
@@ -39,10 +62,14 @@ class TradingResultsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  def with_services(results:, candles:, calls: [])
+  def with_services(results:, candles:, calls: [], gold_results: [], currency_candles: [], currency_calls: [])
     with_stubbed_new(Moex::DigitalCurrencyResults, service_with(results)) do
-      with_stubbed_new(Moex::DigitalCurrencyCandles, candles_service(candles, calls: calls)) do
-        yield
+      with_stubbed_new(Moex::GoldResults, service_with(gold_results)) do
+        with_stubbed_new(Moex::DigitalCurrencyCandles, candles_service(candles, calls: calls)) do
+          with_stubbed_new(Moex::CurrencyCandles, candles_service(currency_candles, calls: currency_calls)) do
+            yield
+          end
+        end
       end
     end
   end
@@ -108,5 +135,49 @@ class TradingResultsControllerTest < ActionDispatch::IntegrationTest
       turnover: turnover,
       volume: 0
     )
+  end
+
+  def build_gold_result
+    Moex::TradingResult.new(
+      secid: "GLDRUB_TOM",
+      title: "GLD/RUB · TOM",
+      boardid: "CETS",
+      boardname: "Валютный рынок",
+      currency: "SUR",
+      open: 10_036.5,
+      low: 9_920.0,
+      high: 10_163.0,
+      close: 9_944.5,
+      legal_close: nil,
+      waprice: 10_048.05,
+      last: nil,
+      bid: nil,
+      offer: nil,
+      turnover: nil,
+      volume: nil
+    )
+  end
+
+  def build_gold_candles
+    [
+      Moex::CurrencyCandles::Candle.new(
+        date: Date.new(2026, 12, 9),
+        open: 10_044.0,
+        high: 10_110.0,
+        low: 9_980.0,
+        close: 10_077.5,
+        turnover: nil,
+        volume: nil
+      ),
+      Moex::CurrencyCandles::Candle.new(
+        date: Date.new(2026, 12, 10),
+        open: 10_036.5,
+        high: 10_163.0,
+        low: 9_920.0,
+        close: 9_944.5,
+        turnover: nil,
+        volume: nil
+      )
+    ]
   end
 end

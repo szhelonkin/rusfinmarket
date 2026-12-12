@@ -8,21 +8,21 @@ module CandleChartHelper
   VOLUME_GAP = 26
   VOLUME_HEIGHT = 70
 
-  def candlestick_chart(candles, currency:)
+  def candlestick_chart(candles, currency:, turnover: true)
     return if candles.empty?
 
-    geometry = chart_geometry(candles)
+    geometry = chart_geometry(candles, turnover: turnover)
     unit = currency == "USD" ? "$" : "₽"
 
     tag.svg(
-      viewBox: "0 0 #{WIDTH} #{HEIGHT}",
+      viewBox: "0 0 #{WIDTH} #{geometry[:height]}",
       class: "h-auto w-full",
       role: "img",
       "aria-label": "График цены и оборота"
     ) do
       safe_join([
         tag.text("Цена, #{unit}", x: PLOT_LEFT, y: 16, fill: "#64748b", "font-size": 12),
-        tag.text("Оборот, #{unit}", x: PLOT_LEFT, y: geometry[:volume_top] - 8, fill: "#64748b", "font-size": 12),
+        geometry[:turnover] ? tag.text("Оборот, #{unit}", x: PLOT_LEFT, y: geometry[:volume_top] - 8, fill: "#64748b", "font-size": 12) : nil,
         price_grid(geometry),
         volume_axis(geometry),
         candle_bodies(candles, geometry, unit),
@@ -48,10 +48,19 @@ module CandleChartHelper
 
   private
 
-  def chart_geometry(candles)
+  def chart_geometry(candles, turnover: true)
     price_bottom = PRICE_TOP + PRICE_HEIGHT
-    volume_top = price_bottom + VOLUME_GAP
-    volume_bottom = volume_top + VOLUME_HEIGHT
+
+    if turnover
+      volume_top = price_bottom + VOLUME_GAP
+      volume_bottom = volume_top + VOLUME_HEIGHT
+      height = volume_bottom + 32
+    else
+      volume_top = nil
+      volume_bottom = nil
+      height = price_bottom + 32
+    end
+
     plot_width = PLOT_RIGHT - PLOT_LEFT
 
     min_price = candles.filter_map(&:low).min || candles.first.close.to_f
@@ -70,6 +79,8 @@ module CandleChartHelper
     slot = plot_width.to_f / candles.size
 
     {
+      height: height,
+      turnover: turnover,
       price_bottom: price_bottom,
       volume_top: volume_top,
       volume_bottom: volume_bottom,
@@ -105,6 +116,8 @@ module CandleChartHelper
   end
 
   def volume_axis(geometry)
+    return [] unless geometry[:turnover]
+
     [
       tag.line(x1: PLOT_LEFT, x2: PLOT_RIGHT, y1: geometry[:volume_top], y2: geometry[:volume_top], stroke: "#f1f5f9", "stroke-width": 1),
       tag.line(x1: PLOT_LEFT, x2: PLOT_RIGHT, y1: geometry[:volume_bottom], y2: geometry[:volume_bottom], stroke: "#cbd5e1", "stroke-width": 1),
@@ -121,7 +134,7 @@ module CandleChartHelper
       body_top = price_y([ candle.open, candle.close ].max, geometry)
       body_bottom = price_y([ candle.open, candle.close ].min, geometry)
       body_height = [ body_bottom - body_top, 1.0 ].max
-      volume_height = (candle.turnover.to_f / geometry[:max_turnover]) * VOLUME_HEIGHT
+      volume_height = geometry[:turnover] ? (candle.turnover.to_f / geometry[:max_turnover]) * VOLUME_HEIGHT : 0
 
       tag.g(safe_join([
         tag.title(candle_tooltip(candle, unit)),
@@ -135,11 +148,11 @@ module CandleChartHelper
           width: geometry[:body_width], height: body_height,
           fill: color, rx: 1
         ),
-        tag.rect(
+        geometry[:turnover] ? tag.rect(
           x: x - geometry[:body_width] / 2, y: geometry[:volume_bottom] - volume_height,
           width: geometry[:body_width], height: volume_height,
           fill: color, opacity: 0.35, rx: 1
-        )
+        ) : nil
       ]))
     end
   end
@@ -152,7 +165,7 @@ module CandleChartHelper
 
       x = PLOT_LEFT + geometry[:slot] * (index + 0.5)
       tag.text(
-        candle.date.strftime("%d.%m"), x: x, y: HEIGHT - 8,
+        candle.date.strftime("%d.%m"), x: x, y: geometry[:height] - 8,
         fill: "#64748b", "font-size": 11, "text-anchor": "middle"
       )
     end

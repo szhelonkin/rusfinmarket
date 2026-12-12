@@ -1,16 +1,16 @@
-<% content_for :title, "Итоги торгов BTC — Мосбиржа" %>
+<% content_for :title, "Итоги торгов — Мосбиржа" %>
 
 <div class="mx-auto w-full max-w-6xl">
   <header class="mb-8">
     <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600">
-      MOEX · Рынок цифровых валют
+      MOEX · Цифровые валюты и золото
     </p>
     <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-      Итоги торгов Bitcoin
+      Итоги торгов
     </h1>
     <p class="mt-2 max-w-2xl text-sm text-slate-600">
-      Данные Московской биржи из публичного ISS API. Основной режим T+ (борд DCTS),
-      даты и время — московские.
+      BTC на рынке цифровых валют и золото GLD/RUB на валютном рынке.
+      Основной режим T+ (борды DCTS и CETS), даты и время — московские.
     </p>
   </header>
 
@@ -128,7 +128,9 @@
   <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
       <div>
-        <h2 class="text-base font-semibold text-slate-900">История цены и оборота</h2>
+        <h2 class="text-base font-semibold text-slate-900">
+          <%= @chart_has_turnover ? "История цены и оборота" : "История цены" %>
+        </h2>
         <p class="mt-0.5 text-xs text-slate-500">
           <%= @chart_instruments.fetch(@chart_instrument) %> · последние <%= @chart_period %> дней
         </p>
@@ -141,7 +143,7 @@
     <% if @candles.any? %>
       <% summary = chart_summary(@candles) %>
       <div class="px-3 pb-2 pt-4 sm:px-5">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3 <%= @chart_has_turnover ? "sm:grid-cols-3" : "sm:grid-cols-2" %>">
           <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
             <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Изменение за период</p>
             <p class="mt-1 text-lg font-semibold tabular-nums <%= summary[:change].negative? ? "text-rose-600" : "text-emerald-600" %>">
@@ -161,16 +163,18 @@
             </p>
           </div>
 
-          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Оборот за период</p>
-            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
-              <%= format_price(summary[:turnover], @chart_currency) %>
-            </p>
-          </div>
+          <% if @chart_has_turnover %>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Оборот за период</p>
+              <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+                <%= format_price(summary[:turnover], @chart_currency) %>
+              </p>
+            </div>
+          <% end %>
         </div>
 
         <div class="mt-4">
-          <%= candlestick_chart(@candles, currency: @chart_currency) %>
+          <%= candlestick_chart(@candles, currency: @chart_currency, turnover: @chart_has_turnover) %>
         </div>
       </div>
     <% elsif @chart_error %>
@@ -190,6 +194,6 @@
     <%= link_to "MOEX ISS API", "https://iss.moex.com/iss/engines/stock/markets/digital/securities.json",
           target: "_blank", rel: "noopener",
           class: "underline decoration-slate-300 underline-offset-2 hover:text-slate-700" %>
-    · Рынок цифровых валют запущен 01.12.2026
+    · Рынок цифровых валют запущен 01.12.2026 · GLD/RUB — валютный рынок
   </p>
 </div>
