@@ -20,6 +20,10 @@ class FuturesControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: /BR-1.27/
     assert_select "dd", text: /4 746,51/
     assert_select "h2", text: /История цены/
+    assert_select "span", text: /Торги открыты/
+    assert_select "span", text: /Дополнительная сессия выходного дня/
+    assert_select "span", text: /10:00–19:00/
+    assert_select "span", text: /открыто до 19:00/, minimum: 1
     assert_select "svg", count: 1
     assert_equal "SRZ6", calls.last[:secid]
     assert_equal Date.new(2026, 9, 13), calls.last[:from]
@@ -40,6 +44,21 @@ class FuturesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal "BRF7", calls.last[:secid]
+  end
+
+  test "shows closed trading status and the next session" do
+    with_services(
+      results: [ build_result ],
+      contract: build_contract,
+      candles: build_candles,
+      schedule: build_schedule(open: false)
+    ) do
+      get futures_path, params: { date: "2026-12-11" }
+    end
+
+    assert_response :success
+    assert_select "span", text: /Торги закрыты/
+    assert_select "p", text: /Следующая сессия: 14.12 в 07:00/
   end
 
   test "shows the top 100 contracts by turnover" do
@@ -65,11 +84,13 @@ class FuturesControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  def with_services(results:, contract:, candles:, calls: [])
+  def with_services(results:, contract:, candles:, calls: [], schedule: build_schedule)
     with_stubbed_new(Moex::FutureResults, service_with(results)) do
       with_stubbed_new(Moex::FutureContract, contract_service(contract)) do
         with_stubbed_new(Moex::FutureCandles, candles_service(candles, calls: calls)) do
-          yield
+          with_stubbed_new(Moex::TradingSchedule, schedule_service(schedule)) do
+            yield
+          end
         end
       end
     end
@@ -101,6 +122,12 @@ class FuturesControllerTest < ActionDispatch::IntegrationTest
         calls << { secid: secid, from: from, till: till }
         candles
       end
+    end
+  end
+
+  def schedule_service(status)
+    Object.new.tap do |service|
+      service.define_singleton_method(:call) { |board: nil| status }
     end
   end
 
@@ -170,5 +197,39 @@ class FuturesControllerTest < ActionDispatch::IntegrationTest
         volume: 4_000
       )
     ]
+  end
+
+  def build_schedule(open: true)
+    weekend = Moex::TradingSchedule::Session.new(
+      trade_date: Date.new(2026, 12, 14),
+      boardid: "-",
+      secid: "-",
+      type: "weekend_session",
+      title: "Дополнительная сессия выходного дня",
+      time_from: moscow_time("2026-12-13 10:00"),
+      time_till: moscow_time("2026-12-13 19:00")
+    )
+    morning = Moex::TradingSchedule::Session.new(
+      trade_date: Date.new(2026, 12, 14),
+      boardid: "-",
+      secid: "-",
+      type: "morning_session",
+      title: "Утренняя сессия",
+      time_from: moscow_time("2026-12-14 07:00"),
+      time_till: moscow_time("2026-12-14 09:00")
+    )
+
+    Moex::TradingSchedule::Status.new(
+      available: true,
+      open: open,
+      current: open ? weekend : nil,
+      next_session: morning,
+      sessions: open ? [ weekend, morning ] : [ morning ],
+      now: open ? moscow_time("2026-12-13 14:42") : moscow_time("2026-12-13 20:00")
+    )
+  end
+
+  def moscow_time(value)
+    Time.find_zone!("Europe/Moscow").parse(value)
   end
 end

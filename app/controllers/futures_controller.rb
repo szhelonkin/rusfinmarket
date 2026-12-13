@@ -17,6 +17,7 @@ class FuturesController < ApplicationController
     @chart_periods = CHART_PERIODS
     @chart_period = selected_chart_period
     @chart_error = nil
+    @schedule = nil
     @error = nil
 
     @results = Moex::FutureResults.new.call(date: @date)
@@ -30,11 +31,13 @@ class FuturesController < ApplicationController
     assign_instrument
     @contract = load_contract
     build_chart
+    @schedule = Moex::TradingSchedule.new.call(board: Moex::FutureResults::BOARD_ID)
   rescue Moex::Client::Error => e
     @results = []
     @total_results = 0
     @instruments = []
     @selected_result = nil
+    @schedule = nil
     @error = e.message
   end
 
