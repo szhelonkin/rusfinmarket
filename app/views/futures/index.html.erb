@@ -1,0 +1,300 @@
+<% content_for :title, "Фьючерсы — Мосбиржа" %>
+
+<div class="mx-auto w-full max-w-6xl">
+  <header class="mb-8">
+    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600">
+      MOEX · Срочный рынок
+    </p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+      Фьючерсы
+    </h1>
+    <p class="mt-2 max-w-2xl text-sm text-slate-600">
+      Итоги торгов фьючерсными контрактами Московской биржи, параметры выбранного
+      контракта и динамика его цены. Основной борд срочного рынка — RFUD.
+    </p>
+  </header>
+
+  <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <%= form_with url: futures_path, method: :get, class: "flex flex-wrap items-end gap-3" do |form| %>
+      <div>
+        <%= form.label :date, "Дата торгов",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.date_field :date,
+              value: @date.iso8601,
+              max: @today.iso8601,
+              class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
+      </div>
+
+      <div class="min-w-64 flex-1">
+        <%= form.label :instrument, "Контракт",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :instrument,
+              options_for_select(@instruments.map { |result| [ "#{result.title} · #{result.secid}", result.secid ] }, @instrument),
+              {},
+              disabled: @instruments.empty?,
+              class: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-100 disabled:text-slate-400" %>
+      </div>
+
+      <div>
+        <%= form.label :period, "Период графика",
+              class: "block text-xs font-medium uppercase tracking-wide text-slate-500" %>
+        <%= form.select :period,
+              options_for_select(@chart_periods.map { |days, _| [ "#{days} дней", days ] }, @chart_period),
+              {},
+              class: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200" %>
+      </div>
+
+      <%= form.submit "Показать",
+            class: "rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-300" %>
+    <% end %>
+  </div>
+
+  <% if @error %>
+    <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+      Не удалось получить данные: <%= @error %>
+    </div>
+  <% end %>
+
+  <% if @selected_result %>
+    <% day_change = future_day_change(@selected_result) %>
+
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">
+            <%= @selected_result.title %>
+            <span class="font-normal text-slate-400">· <%= @selected_result.secid %></span>
+          </h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            <%= @selected_result.asset_code || "Фьючерсный контракт" %>
+            <% if @contract&.last_trade_date %>
+              · экспирация <%= @contract.last_trade_date.strftime("%d.%m.%Y") %>
+            <% end %>
+          </p>
+        </div>
+        <span class="text-xs text-slate-500"><%= russian_date(@date) %></span>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 px-3 pb-2 pt-4 sm:grid-cols-4 sm:px-5">
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Расчётная цена</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <%= future_price(@selected_result.settle_price || @contract&.last_settle_price) %>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            Закрытие <%= future_price(@selected_result.close) %>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Изменение за день</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums <%= day_change.negative? ? "text-rose-600" : "text-emerald-600" %>">
+            <%= future_change_text(day_change) %>
+            <span class="text-sm font-normal text-slate-500">
+              (<%= "+" if future_day_percent(@selected_result).positive? %><%= number_to_percentage(future_day_percent(@selected_result), precision: 2, separator: ",") %>)
+            </span>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            Средневзвеш. <%= future_price(@selected_result.waprice) %>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Оборот за день</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <%= future_price(@selected_result.turnover) %>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            Контрактов: <%= future_integer(@selected_result.volume) %>
+            · Сделок: <%= future_integer(@selected_result.num_trades) %>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Открытые позиции</p>
+          <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <%= future_integer(@selected_result.open_position) %>
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            По итогам торгового дня
+          </p>
+        </div>
+      </div>
+
+      <% if @contract %>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-slate-100 px-5 py-4 text-sm sm:grid-cols-4">
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Экспирация</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= @contract.last_trade_date&.strftime("%d.%m.%Y") || empty_cell %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Лот</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_integer(@contract.lot_volume) %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Шаг цены</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_price(@contract.min_step) %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Стоимость шага</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_price(@contract.step_price) %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Гарантийное обеспечение</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_price(@contract.initial_margin) %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Предыдущая расчётная</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_price(@contract.prev_settle_price) %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Бид</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_price(@contract.bid) %></dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Оффер</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-slate-900"><%= future_price(@contract.offer) %></dd>
+          </div>
+        </dl>
+      <% end %>
+    </section>
+
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">История цены</h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            <%= @selected_result.title %> · дневные свечи за последние <%= @chart_period %> дней
+          </p>
+        </div>
+        <% if @candles.any? %>
+          <span class="text-xs text-slate-500">Свечей: <%= @candles.size %></span>
+        <% end %>
+      </div>
+
+      <% if @candles.any? %>
+        <% summary = chart_summary(@candles) %>
+        <div class="grid grid-cols-1 gap-3 px-3 pb-2 pt-4 sm:grid-cols-3 sm:px-5">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Последняя цена</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              <%= future_price(summary[:close]) %>
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Изменение за период</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums <%= summary[:change].negative? ? "text-rose-600" : "text-emerald-600" %>">
+              <% if summary[:change].positive? %>+<% end %><%= future_price(summary[:change]) %>
+              <span class="text-sm font-normal text-slate-500">
+                (<%= "+" if summary[:percent].positive? %><%= number_to_percentage(summary[:percent], precision: 2, separator: ",") %>)
+              </span>
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Диапазон цен</p>
+            <p class="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              <%= future_price(summary[:low]) %>
+              <span class="text-sm font-normal text-slate-400">—</span>
+              <%= future_price(summary[:high]) %>
+            </p>
+          </div>
+        </div>
+
+        <div class="px-3 pb-4 pt-2 sm:px-5">
+          <%= candlestick_chart(@candles, currency: "SUR", turnover: false) %>
+        </div>
+      <% elsif @chart_error %>
+        <div class="px-5 py-10 text-center">
+          <p class="text-sm font-medium text-rose-700">Не удалось загрузить график</p>
+          <p class="mt-1 text-sm text-slate-500"><%= @chart_error %></p>
+        </div>
+      <% else %>
+        <div class="px-5 py-10 text-center">
+          <p class="text-sm font-medium text-slate-700">Нет свечей за выбранный период</p>
+          <p class="mt-1 text-sm text-slate-500">Попробуйте другой период или контракт.</p>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-5 py-4">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">Итоги торгов фьючерсами</h2>
+        <p class="mt-0.5 text-xs text-slate-500"><%= russian_date(@date) %></p>
+      </div>
+      <% if @results.any? %>
+        <span class="text-xs text-slate-500">
+          <% if @total_results > @results.size %>
+            Показаны <%= @results.size %> из <%= @total_results %>
+          <% else %>
+            Контрактов с данными: <%= @results.size %>
+          <% end %>
+        </span>
+      <% end %>
+    </div>
+
+    <% if @results.any? %>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">
+            <tr>
+              <th scope="col" class="px-5 py-3 font-medium">Контракт</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Открытие</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Минимум</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Максимум</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Закрытие</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Расчётная</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Средневзвеш.</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Объём</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">Оборот</th>
+              <th scope="col" class="px-5 py-3 text-right font-medium">ОИ</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% @results.each do |result| %>
+              <tr class="transition hover:bg-slate-50/80">
+                <td class="whitespace-nowrap px-5 py-3">
+                  <div class="font-medium text-slate-900"><%= result.title %></div>
+                  <div class="text-xs text-slate-500">
+                    <%= result.secid %><% if result.asset_code %> · <%= result.asset_code %><% end %>
+                  </div>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_price(result.open) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_price(result.low) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_price(result.high) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums"><%= future_price(result.close) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_price(result.settle_price) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_price(result.waprice) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_integer(result.volume) %></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><%= future_price(result.turnover) %></td>
+                <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums"><%= future_integer(result.open_position) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p class="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">
+        Показаны контракты борда RFUD, по которым были сделки или объём в выбранную дату.
+        Сортировка — по обороту<%= @total_results > @results.size ? ", первые #{@results.size} контрактов" : "" %>.
+      </p>
+    <% else %>
+      <div class="px-5 py-12 text-center">
+        <p class="text-sm font-medium text-slate-700">За эту дату данных нет</p>
+        <p class="mt-1 text-sm text-slate-500">
+          Возможно, это выходной или торги ещё не проводились.
+        </p>
+      </div>
+    <% end %>
+  </section>
+
+  <p class="mt-4 text-xs text-slate-500">
+    Источник:
+    <%= link_to "MOEX ISS API", "https://iss.moex.com/iss/engines/futures/markets/forts/securities.json",
+          target: "_blank", rel: "noopener",
+          class: "underline decoration-slate-300 underline-offset-2 hover:text-slate-700" %>
+    · Срочный рынок, борд RFUD · даты и время — московские
+  </p>
+</div>

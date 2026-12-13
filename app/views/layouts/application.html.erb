@@ -28,6 +28,7 @@
         <%= link_to "Rusfinmarket", root_path, class: "text-sm font-semibold tracking-tight text-slate-900" %>
         <nav class="flex items-center gap-1 text-sm" aria-label="Разделы">
           <%= nav_link trading_results_path, "Итоги торгов", active: current_page?(root_path) || current_page?(trading_results_path) %>
+          <%= nav_link futures_path, "Фьючерсы" %>
           <%= nav_link options_path, "Опционы" %>
         </nav>
       </div>

@@ -38,6 +38,7 @@ module CandleChartHelper
     percent = first.open.to_f.zero? ? 0.0 : change / first.open.to_f * 100.0
 
     {
+      close: last.close,
       change: change.round,
       percent: percent,
       high: candles.filter_map(&:high).max,
